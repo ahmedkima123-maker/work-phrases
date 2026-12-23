@@ -1,6 +1,6 @@
 'use strict';
 /* Work phrases: shell precache + on-demand audio cache. */
-var VERSION = 'v1';
+var VERSION = 'v2';
 var SHELL_CACHE = 'wrk-shell-' + VERSION;
 var AUDIO_CACHE = 'wrk-audio-v1';
 

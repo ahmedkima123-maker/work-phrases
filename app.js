@@ -10,8 +10,14 @@
   var LANGS = [
     { id: 'de', name: 'ألماني', adj: 'بالألماني', the: 'الألماني' },
     { id: 'it', name: 'إيطالي', adj: 'بالإيطالي', the: 'الإيطالي' },
-    { id: 'en', name: 'إنجليزي', adj: 'بالإنجليزي', the: 'الإنجليزي' }
+    { id: 'en', name: 'إنجليزي', adj: 'بالإنجليزي', the: 'الإنجليزي' },
+    { id: 'pl', name: 'بولندي', adj: 'بالبولندي', the: 'البولندي' },
+    { id: 'cs', name: 'تشيكي', adj: 'بالتشيكي', the: 'التشيكي' },
+    { id: 'fr', name: 'فرنساوي', adj: 'بالفرنساوي', the: 'الفرنساوي' }
   ];
+  var LANGS_BY_ID = {};
+  LANGS.forEach(function (lang) { LANGS_BY_ID[lang.id] = lang; });
+  function cap(id) { return id.charAt(0).toUpperCase() + id.slice(1); }
   var MOMENTS = { booking: 'وقت الحجز', sales: 'وقت التسويق', after: 'بعد الجلسة' };
   var AUDIO_CACHE = 'wrk-audio-v1';
   var RESULT_CAP = 40;
@@ -32,6 +38,9 @@
         title: lesson.title,
         noteDe: lesson.noteDe || '',
         noteIt: lesson.noteIt || '',
+        notePl: lesson.notePl || '',
+        noteCs: lesson.noteCs || '',
+        noteFr: lesson.noteFr || '',
         bonus: !!lesson.bonus,
         section: sectionOf(lesson),
         pos: index + 1,
@@ -42,6 +51,12 @@
         itPron: item.itPron || '',
         en: item.en || '',
         enPron: item.enPron || '',
+        pl: item.pl || '',
+        plPron: item.plPron || '',
+        cs: item.cs || '',
+        csPron: item.csPron || '',
+        fr: item.fr || '',
+        frPron: item.frPron || '',
         ar: item.ar || '',
         who: item.who || '',
         when: item.when || '',
@@ -79,13 +94,37 @@
       .replace(/[\u00e8\u00e9\u00ea\u00eb]/g, 'e')
       .replace(/[\u00ec\u00ed\u00ee\u00ef]/g, 'i')
       .replace(/\u00df/g, 'ss')
+      .replace(/\u0105/g, 'a')
+      .replace(/\u0107/g, 'c')
+      .replace(/\u0119/g, 'e')
+      .replace(/\u0142/g, 'l')
+      .replace(/\u0144/g, 'n')
+      .replace(/\u015b/g, 's')
+      .replace(/[\u017a\u017c]/g, 'z')
+      .replace(/\u010d/g, 'c')
+      .replace(/\u010f/g, 'd')
+      .replace(/\u011b/g, 'e')
+      .replace(/\u0148/g, 'n')
+      .replace(/\u0159/g, 'r')
+      .replace(/\u0161/g, 's')
+      .replace(/\u0165/g, 't')
+      .replace(/\u016f/g, 'u')
+      .replace(/\u017e/g, 'z')
+      .replace(/\u00e7/g, 'c')
+      .replace(/\u0153/g, 'oe')
+      .replace(/\u00e6/g, 'ae')
       .replace(/[\u2019'\u2018`\u00b4]/g, '')
       .replace(/[\u061f?!.,:;\u060c\u061b]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
   }
 
-  var searched = { de: [], it: [], en: [] };
+  function rowText(row, lang) { return row[lang] || ''; }
+  function rowPron(row, lang) { return row[lang + 'Pron'] || ''; }
+  function rowNote(row, lang) { return row['note' + cap(lang)] || (lang === 'en' ? row.noteDe : ''); }
+
+  var searched = {};
+  LANGS.forEach(function (lang) { searched[lang.id] = []; });
   rows.forEach(function (row) {
     var section = SECTIONS.filter(function (s) { return s.id === row.section; })[0];
     var sectionName = section ? section.name : '';
@@ -93,9 +132,9 @@
     var momentWords = row.moment === 'booking' ? 'حجز مواعيد' : row.moment === 'sales' ? 'تسويق بيع' : row.moment === 'after' ? 'بعد الجلسة مبسوط' : '';
     var extra = row.section === 'sales' ? 'تسويق بيع' : row.section === 'jokes' ? 'نكت ضحك ' + momentWords : '';
     var common = row.ar + ' ' + row.when + ' ' + row.title + ' ' + sectionName + ' ' + lessonLabel + ' ' + extra;
-    searched.de.push({ row: row, hay: plain(row.de + ' ' + row.dePron + ' ' + common) });
-    searched.it.push({ row: row, hay: plain(row.it + ' ' + row.itPron + ' ' + common) });
-    searched.en.push({ row: row, hay: plain(row.en + ' ' + row.enPron + ' ' + common) });
+    LANGS.forEach(function (lang) {
+      searched[lang.id].push({ row: row, hay: plain(rowText(row, lang.id) + ' ' + rowPron(row, lang.id) + ' ' + common) });
+    });
   });
 
   /* ----------------------------------------------------------------- state */
@@ -116,7 +155,7 @@
     return value === 'sales' || value === 'jokes' || value === 'work' ? value : 'work';
   }
   function validLang(value) {
-    return value === 'it' || value === 'en' || value === 'de' ? value : 'de';
+    return LANGS_BY_ID[value] ? value : 'de';
   }
   function clamp(value, max) {
     var n = Number(value) || 0;
@@ -423,9 +462,9 @@
     var row = currentRow();
     var lang = currentLang();
     var section = currentSection();
-    var foreign = lang.id === 'de' ? row.de : lang.id === 'it' ? row.it : row.en;
-    var pron = lang.id === 'de' ? row.dePron : lang.id === 'it' ? row.itPron : row.enPron;
-    var note = lang.id === 'it' ? row.noteIt : row.noteDe;
+    var foreign = rowText(row, lang.id);
+    var pron = rowPron(row, lang.id);
+    var note = rowNote(row, lang.id);
     var index = state.pos[state.section];
     var total = sectionRows().length;
 
@@ -631,8 +670,8 @@
     if (all < CLIP_COUNT * LANGS.length) {
       dlList.appendChild(el('div', { class: 'dl' }, [
         el('div', { class: 'dl-main' }, [
-          el('p', { class: 'dl-name', text: 'التلات لغات مع بعض' }),
-          el('p', { class: 'dl-meta', text: humanSize(LANGS.reduce(function (sum, l) { return sum + langBytes(l.id); }, 0)) + ' · ' + (CLIP_COUNT * 3) + ' مقطع' })
+          el('p', { class: 'dl-name', text: 'كل اللغات مع بعض' }),
+          el('p', { class: 'dl-meta', text: humanSize(LANGS.reduce(function (sum, l) { return sum + langBytes(l.id); }, 0)) + ' · ' + (CLIP_COUNT * LANGS.length) + ' مقطع' })
         ]),
         el('button', {
           class: 'dl-btn',
@@ -785,8 +824,8 @@
     }
 
     hits.slice(0, RESULT_CAP).forEach(function (row) {
-      var foreign = state.lang === 'de' ? row.de : state.lang === 'it' ? row.it : row.en;
-      var pron = state.lang === 'de' ? row.dePron : state.lang === 'it' ? row.itPron : row.enPron;
+      var foreign = rowText(row, state.lang);
+      var pron = rowPron(row, state.lang);
       var section = SECTIONS.filter(function (s) { return s.id === row.section; })[0];
       var meta = row.section === 'jokes'
         ? 'نكت وضحك · ' + (row.when || MOMENTS[row.moment] || '')
@@ -892,7 +931,7 @@
   /* ------------------------------------------------------------- bootstrap */
 
   function init() {
-    $('intro-fact').textContent = CLIP_COUNT + ' جملة في تلات خوان و3 لغات';
+    $('intro-fact').textContent = CLIP_COUNT + ' جملة في تلات خوان و' + LANGS.length + ' لغات';
     renderSections();
     renderLangs();
     renderCard(null);
